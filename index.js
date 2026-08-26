@@ -12,18 +12,34 @@ const config = {
 };
 
 // ============================================
-// 1. HEALTH CHECK ENDPOINT
+// 1. ROOT ENDPOINT
+// ============================================
+app.get('/', (req, res) => {
+    res.json({
+        name: 'Telebirr API',
+        version: '1.0.0',
+        status: 'running',
+        endpoints: {
+            health: '/healthz',
+            config: '/api/telebirr/config',
+            createOrder: '/api/telebirr/orders (POST)'
+        }
+    });
+});
+
+// ============================================
+// 2. HEALTH CHECK ENDPOINT
 // ============================================
 app.get('/healthz', (req, res) => {
-    res.json({ 
-        status: 'ok', 
+    res.json({
+        status: 'ok',
         message: 'Telebirr API is running',
         timestamp: new Date().toISOString()
     });
 });
 
 // ============================================
-// 2. CONFIG ENDPOINT
+// 3. CONFIG ENDPOINT
 // ============================================
 app.get('/api/telebirr/config', (req, res) => {
     res.json({
@@ -41,7 +57,7 @@ app.get('/api/telebirr/config', (req, res) => {
 });
 
 // ============================================
-// 3. GET TOKEN FUNCTION
+// 4. GET TOKEN FUNCTION
 // ============================================
 async function getToken() {
     try {
@@ -65,22 +81,22 @@ async function getToken() {
 }
 
 // ============================================
-// 4. CREATE ORDER ENDPOINT (POST)
+// 5. CREATE ORDER ENDPOINT (POST)
 // ============================================
 app.post('/api/telebirr/orders', async (req, res) => {
     try {
         const { title, amount, currency = "ETB" } = req.body;
-        
+
         if (!amount) {
-            return res.status(400).json({ 
-                success: false, 
-                error: 'Amount is required' 
+            return res.status(400).json({
+                success: false,
+                error: 'Amount is required'
             });
         }
 
         console.log('📝 Creating order...');
         const token = await getToken();
-        
+
         const payload = {
             merchantOrderId: `ORD-${Date.now()}`,
             amount: amount.toString(),
@@ -102,36 +118,20 @@ app.post('/api/telebirr/orders', async (req, res) => {
                 }
             }
         );
-        
+
         console.log('✅ Order created');
-        res.json({ 
-            success: true, 
-            data: response.data 
+        res.json({
+            success: true,
+            data: response.data
         });
-        
+
     } catch (error) {
         console.error('❌ Order Error:', error.response?.data || error.message);
-        res.status(500).json({ 
-            success: false, 
-            error: error.response?.data || error.message 
+        res.status(500).json({
+            success: false,
+            error: error.response?.data || error.message
         });
     }
-});
-
-// ============================================
-// 5. ROOT ENDPOINT (Optional)
-// ============================================
-app.get('/', (req, res) => {
-    res.json({
-        name: 'Telebirr API',
-        version: '1.0.0',
-        status: 'running',
-        endpoints: {
-            health: '/healthz',
-            config: '/api/telebirr/config',
-            createOrder: '/api/telebirr/orders (POST)'
-        }
-    });
 });
 
 // ============================================
