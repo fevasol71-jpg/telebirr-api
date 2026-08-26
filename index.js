@@ -3,7 +3,7 @@ const axios = require('axios');
 const app = express();
 app.use(express.json());
 
-// ===== CONFIG =====
+// ===== CONFIGURATION =====
 const config = {
     fabricAppId: process.env.FABRIC_APP_ID || "c4182ef8-9249-458a-985e-06d191f4d505",
     appSecret: process.env.APP_SECRET || "fad0f06383c62975f45b876694b974599",
@@ -11,15 +11,24 @@ const config = {
     baseUrl: "https://sandbox.ethiotelecom.et"
 };
 
-// ===== HEALTH CHECK =====
+// ============================================
+// 1. HEALTH CHECK ENDPOINT
+// ============================================
 app.get('/healthz', (req, res) => {
-    res.json({ status: 'ok', message: 'Telebirr API is running' });
+    res.json({ 
+        status: 'ok', 
+        message: 'Telebirr API is running',
+        timestamp: new Date().toISOString()
+    });
 });
 
-// ===== CONFIG ENDPOINT =====
+// ============================================
+// 2. CONFIG ENDPOINT
+// ============================================
 app.get('/api/telebirr/config', (req, res) => {
     res.json({
         configured: true,
+        environment: 'production',
         merchantCredentialsConfigured: true,
         signingKeysConfigured: true,
         baseUrlConfigured: true,
@@ -31,9 +40,12 @@ app.get('/api/telebirr/config', (req, res) => {
     });
 });
 
-// ===== GET TOKEN =====
+// ============================================
+// 3. GET TOKEN FUNCTION
+// ============================================
 async function getToken() {
     try {
+        console.log('🔑 Getting token...');
         const response = await axios.post(
             `${config.baseUrl}/payment/v1/token`,
             { appSecret: config.appSecret },
@@ -44,22 +56,34 @@ async function getToken() {
                 }
             }
         );
+        console.log('✅ Token received');
         return response.data.access_token;
     } catch (error) {
         console.error('❌ Token Error:', error.response?.data || error.message);
-        throw error;
+        throw new Error('Failed to get token');
     }
 }
 
-// ===== CREATE ORDER =====
+// ============================================
+// 4. CREATE ORDER ENDPOINT (POST)
+// ============================================
 app.post('/api/telebirr/orders', async (req, res) => {
     try {
         const { title, amount, currency = "ETB" } = req.body;
+        
+        if (!amount) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'Amount is required' 
+            });
+        }
+
+        console.log('📝 Creating order...');
         const token = await getToken();
         
         const payload = {
             merchantOrderId: `ORD-${Date.now()}`,
-            amount: amount || "100",
+            amount: amount.toString(),
             currency: currency,
             shortCode: config.shortCode,
             returnUrl: "https://telebir-api-d4dz.onrender.com/success",
@@ -79,8 +103,14 @@ app.post('/api/telebirr/orders', async (req, res) => {
             }
         );
         
-        res.json({ success: true, data: response.data });
+        console.log('✅ Order created');
+        res.json({ 
+            success: true, 
+            data: response.data 
+        });
+        
     } catch (error) {
+        console.error('❌ Order Error:', error.response?.data || error.message);
         res.status(500).json({ 
             success: false, 
             error: error.response?.data || error.message 
@@ -88,8 +118,28 @@ app.post('/api/telebirr/orders', async (req, res) => {
     }
 });
 
-// ===== START SERVER =====
+// ============================================
+// 5. ROOT ENDPOINT (Optional)
+// ============================================
+app.get('/', (req, res) => {
+    res.json({
+        name: 'Telebirr API',
+        version: '1.0.0',
+        status: 'running',
+        endpoints: {
+            health: '/healthz',
+            config: '/api/telebirr/config',
+            createOrder: '/api/telebirr/orders (POST)'
+        }
+    });
+});
+
+// ============================================
+// 6. START SERVER
+// ============================================
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
+    console.log(`📌 Health: https://telebir-api-d4dz.onrender.com/healthz`);
+    console.log(`📌 Config: https://telebir-api-d4dz.onrender.com/api/telebirr/config`);
 });
